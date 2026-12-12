@@ -80,6 +80,7 @@ namespace ChartScoutTests
         public Engine Engine;
         public string AppVersion = "1.4.2";
         public bool DetectExits = true;
+        public bool Dev;
 
         public const string AppId = "csa_k3v9q2m8x4w7r1t6p5z0";
 
@@ -97,6 +98,7 @@ namespace ChartScoutTests
                 Os = "14",
                 Model = "Quest 3",
                 DetectExits = DetectExits,
+                Dev = Dev,
             };
             Engine = new Engine(cfg, Storage, Transport, () => Now, Log, () => SettingsChanges++);
             Engine.Start();

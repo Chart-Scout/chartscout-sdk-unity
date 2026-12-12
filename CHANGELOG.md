@@ -11,4 +11,6 @@ First release, following version 1 of the ChartScout SDK protocol.
 - Crash reports: unhandled exceptions, `ChartScout.ReportError`, and apps that ended in the foreground unseen.
 - Remote settings: `GetBool`, `GetNumber`, `GetString`, `GetJson` and the `SettingsChanged` event.
 - Kids-safe apps send no device model and no event trail.
+- Editor sessions, and builds marked with `ChartScoutOptions.Development`, are sent as development: ChartScout
+  answers but keeps no usage or crashes from them.
 - Everything is saved on the device first and sent when ChartScout can be reached.

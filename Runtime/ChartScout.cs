@@ -77,8 +77,11 @@ public static class ChartScout
                     Platform = platform,
                     Os = Text.ParseOsVersion(UnityEngine.SystemInfo.operatingSystem),
                     Model = DeviceInfo.Model(rawModel),
-                    // Closing a browser tab can't be told apart from a crash, so WebGL sends no "exit" reports.
-                    DetectExits = platform != "webgl",
+                    // Closing a browser tab can't be told apart from a crash, so WebGL sends no "exit" reports;
+                    // nor does the Editor, where nothing is kept anyway.
+                    DetectExits = platform != "webgl" && !UnityEngine.Application.isEditor,
+                    // Editor sessions and development builds don't count as usage.
+                    Dev = UnityEngine.Application.isEditor || options.Development,
                 };
                 // persistentDataPath can only be read on the main thread: kept here for crashes on other threads.
                 var storage = new FileStorage(Path.Combine(UnityEngine.Application.persistentDataPath, "ChartScout"));

@@ -42,6 +42,18 @@ Calling `Init` again does nothing. For testing you can pass options:
 ChartScout.Init("csa_...", new ChartScoutOptions { DebugLogging = true });
 ```
 
+## Testing doesn't count
+
+Play mode in the Unity Editor is marked as development: ChartScout answers as usual (remote settings, and the
+app shows as heard from on its Set up tab) but keeps none of the usage or crashes, so your own testing never
+counts. To do the same for development builds, set `Development`; `Debug.isDebugBuild` is one way to decide:
+
+```csharp
+ChartScout.Init("csa_...", new ChartScoutOptions { Development = Debug.isDebugBuild });
+```
+
+It is off by default, so only builds you mark are left out.
+
 ## Count events
 
 ```csharp

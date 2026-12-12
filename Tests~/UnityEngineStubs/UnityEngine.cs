@@ -48,6 +48,7 @@ namespace UnityEngine
         public static event LogCallback logMessageReceivedThreaded;
 
         public static bool isPlaying { get; set; } = true;
+        public static bool isEditor { get; set; }
         public static RuntimePlatform platform { get; set; } = RuntimePlatform.WindowsPlayer;
         public static string version { get; set; } = "1.0";
         public static string persistentDataPath { get; set; } = "";

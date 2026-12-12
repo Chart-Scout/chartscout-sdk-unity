@@ -37,6 +37,8 @@ namespace ChartScoutSdk
         public string Model;
         /// <summary>Off where the SDK can't see the app close (WebGL: closing the tab looks like a crash).</summary>
         public bool DetectExits = true;
+        /// <summary>From the Editor or a development build: ChartScout answers but keeps no usage or crashes.</summary>
+        public bool Dev;
     }
 
     /// <summary>
@@ -355,6 +357,7 @@ namespace ChartScoutSdk
             w.BeginObject()
                 .Prop("appId", cfg.AppId)
                 .Prop("sdk", "unity/" + SdkVersion);
+            if (cfg.Dev) w.Prop("dev", true);
             w.Name("app").BeginObject().Prop("version", cfg.AppVersion).EndObject();
             w.Name("device").BeginObject().Prop("platform", cfg.Platform);
             if (!string.IsNullOrEmpty(cfg.Os)) w.Prop("os", cfg.Os);

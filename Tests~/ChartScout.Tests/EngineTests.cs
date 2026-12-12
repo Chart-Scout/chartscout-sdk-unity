@@ -53,6 +53,24 @@ namespace ChartScoutTests
         }
 
         [Test]
+        static void DevFlagOnlyWhenDevelopment()
+        {
+            var d = new Device();
+            d.Launch();
+            Check.Equal(null, d.Transport.Last.Body.Get("dev"), "no dev key in a release build");
+
+            var dev = new Device { Dev = true };
+            dev.Launch();
+            Check.True(dev.Transport.Last.Body.GetBool("dev", false), "dev: true at start");
+            dev.Transport.Last.Ok(settings: "{\"max_hints\":5}");
+            JsonValue v;
+            Check.True(dev.Engine.TryGetSetting("max_hints", out v) && v.Number == 5, "settings still arrive");
+            dev.Engine.RecordCrash("exception", false, "E", "m", "s");
+            dev.Engine.Tick();
+            Check.True(dev.Transport.Last.Body.GetBool("dev", false), "dev: true on every request");
+        }
+
+        [Test]
         static void FlagsFollowDaysWeeksAndMonths()
         {
             var d = Heard();
