@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles the package's Runtime folder as Unity would (.NET Standard 2.1, C# 9, only UnityEngine), against
+    the stubs. Warnings fail the build so the package stays quiet in the Unity console.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>ChartScout.Runtime</AssemblyName>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Runtime/**/*.cs" />
+    <InternalsVisibleTo Include="ChartScout.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UnityEngineStubs/UnityEngineStubs.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,130 @@
+# ChartScout SDK for Unity
+
+Usage counts, crash reports and remote settings for your app, from [ChartScout](https://chartscout.com).
+Add the package, start it with your app ID, and your app's page in ChartScout shows daily active devices,
+sessions, your own events and crashes, and lets you change settings without a new build.
+
+It sends no identifiers of any kind, so it is kids-safe by default. Works on iOS, Android, Meta Quest,
+Windows, Mac, Linux and WebGL, with Unity 2021.3 or later.
+
+## Install
+
+In Unity: **Window > Package Manager > + > Add package from git URL** and enter
+
+```
+https://github.com/michaeloder/chartscout-sdk-unity.git
+```
+
+## Start
+
+Copy your app ID from the app's **Usage & crashes** page in ChartScout (Set up tab) and start ChartScout as early
+as you can, once:
+
+```csharp
+ChartScout.Init("csa_k3v9q2m8x4w7r1t6p5z0");
+```
+
+Anywhere works, for example the first scene's `Awake`, or before any scene loads:
+
+```csharp
+using UnityEngine;
+
+static class StartChartScout
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Start() => ChartScout.Init("csa_k3v9q2m8x4w7r1t6p5z0");
+}
+```
+
+Calling `Init` again does nothing. For testing you can pass options:
+
+```csharp
+ChartScout.Init("csa_...", new ChartScoutOptions { DebugLogging = true });
+```
+
+## Count events
+
+```csharp
+ChartScout.Track("level_complete");
+```
+
+Names are 1 to 40 of `A-Z a-z 0-9 _ . : -`. ChartScout shows how many times each was counted per day.
+
+## Remote settings
+
+Make settings on the app's page in ChartScout (a switch, a number, text or JSON, with rules for platforms and app
+versions). The SDK fetches them when the app starts and keeps them on the device, so the last ones are ready at
+once on the next start.
+
+```csharp
+bool holiday = ChartScout.GetBool("show_holiday_theme", false);
+int maxHints = (int)ChartScout.GetNumber("max_hints", 3);
+string welcome = ChartScout.GetString("welcome_text", "Welcome!");
+string layoutJson = ChartScout.GetJson("layout"); // raw JSON text, or null
+
+ChartScout.SettingsChanged += () =>
+{
+    // New settings arrived and differ from the stored ones (called on the main thread).
+    holidayTheme.SetActive(ChartScout.GetBool("show_holiday_theme", false));
+};
+```
+
+When there is no such setting (or none has arrived yet), you get the fallback. Settings are for values and
+switches of features already in your app, never for new code.
+
+## Crashes and errors
+
+Unhandled exceptions are reported on their own, and so is an app that ended while in the foreground without
+closing (a native crash, the system ending it for memory, or a freeze). To report something your app caught:
+
+```csharp
+try { LoadSave(); }
+catch (Exception e) { ChartScout.ReportError(e); }
+
+ChartScout.ReportError("Save file was empty");
+ChartScout.ReportError(e, fatal: true); // the app can't go on
+```
+
+## Sending
+
+ChartScout sends once when the app starts, when it goes to the background if there is something new, and when
+it crashes. Everything is saved on the device first and kept until ChartScout has it, so nothing is lost offline.
+`ChartScout.Flush()` sends now, but you rarely need it. No call ever throws into your app.
+
+## What it collects
+
+- **Usage, per day and app version:** whether the device was active that day, week and month, whether it is a new
+  install, days since it was installed, sessions, seconds in the foreground, and counts of your events.
+- **Crashes and errors:** when, the app version, the exception type, message and stack trace, and the last 20
+  event names before it.
+- **The device:** platform, OS version and model.
+
+What it doesn't collect: no device ID, advertising ID, install ID, user ID or any other identifier, and no
+location. The IP address is not kept. Each device keeps its own counts and sends only those. Don't put personal
+data in event names or error messages.
+
+**Kids-safe apps send less:** mark the app kids-safe on its page in ChartScout and the SDK sends no device model and
+no event trail, and ChartScout keeps no country for it. Until the SDK has heard from ChartScout it behaves as
+kids-safe.
+
+## Store privacy forms
+
+What to declare for ChartScout (add whatever your app collects itself):
+
+- **App Store privacy label:** Crash Data and Product Interaction, for Analytics. Not linked to the user, not used
+  for tracking.
+- **Google Play data safety:** Crash logs (App info and performance) and App interactions (App activity), for
+  Analytics. Collected, not shared, encrypted in transit; none of it is tied to a user or used for tracking.
+
+## Development
+
+`Tests~` (Unity ignores it) builds the Runtime sources against small UnityEngine stand-ins and tests the parts
+that don't need Unity:
+
+```
+dotnet run --project Tests~/ChartScout.Tests
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,26 @@
+{
+  "name": "com.chartscout.sdk",
+  "displayName": "ChartScout",
+  "version": "1.0.0",
+  "unity": "2021.3",
+  "description": "Usage counts, crash reports and remote settings for your app, from ChartScout. Sends no identifiers, so it is kids-safe by default.",
+  "keywords": [
+    "analytics",
+    "crash reporting",
+    "remote settings",
+    "kids",
+    "coppa"
+  ],
+  "author": {
+    "name": "Eggroll Games, LLC",
+    "email": "hello@chartscout.com",
+    "url": "https://chartscout.com"
+  },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/michaeloder/chartscout-sdk-unity#readme",
+  "changelogUrl": "https://github.com/michaeloder/chartscout-sdk-unity/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/michaeloder/chartscout-sdk-unity/blob/main/LICENSE",
+  "dependencies": {
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  }
+}
