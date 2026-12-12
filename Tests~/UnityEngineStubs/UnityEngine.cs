@@ -68,6 +68,26 @@ namespace UnityEngine
         public static string operatingSystem { get; set; } = "Windows 11  (10.0.22631) 64bit";
     }
 
+    public static class Screen
+    {
+        public static int width { get; set; } = 1920;
+        public static int height { get; set; } = 1080;
+    }
+
+    public enum TextureWrapMode { Repeat = 0, Clamp = 1, Mirror = 2, MirrorOnce = 3 }
+
+    public class Texture : Object
+    {
+        public TextureWrapMode wrapMode { get; set; }
+        public virtual int width { get; set; }
+        public virtual int height { get; set; }
+    }
+
+    public sealed class Texture2D : Texture
+    {
+        public Texture2D(int width, int height) { this.width = width; this.height = height; }
+    }
+
     public static class Time
     {
         public static float realtimeSinceStartup { get { return 0f; } }
@@ -159,10 +179,22 @@ namespace UnityEngine.Networking
     public class DownloadHandler : IDisposable
     {
         public string text { get { return null; } }
+        public byte[] data { get { return null; } }
         public void Dispose() { }
     }
 
     public sealed class DownloadHandlerBuffer : DownloadHandler { }
+
+    public sealed class DownloadHandlerTexture : DownloadHandler
+    {
+        public static Texture2D GetContent(UnityWebRequest www) { throw new InvalidOperationException("no texture in the stubs"); }
+    }
+
+    public static class UnityWebRequestTexture
+    {
+        public static UnityWebRequest GetTexture(string uri) { return new UnityWebRequest(uri, "GET"); }
+        public static UnityWebRequest GetTexture(string uri, bool nonReadable) { return new UnityWebRequest(uri, "GET"); }
+    }
 
     public sealed class UnityWebRequestAsyncOperation : AsyncOperation { }
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0] - 2026-12-12
+
+Cross-promotion, following the additions of 2026-12-12 to version 1 of the ChartScout SDK protocol.
+
+- `ChartScoutOptions.Store`: where this build is sold (`appstore`, `googleplay`, `amazon`, `samsung`, `meta`, `steam`,
+  `other`), sent on every request. By default `appstore` on iOS and macOS, `googleplay` on Android, `meta` on Meta
+  Quest, `other` elsewhere; in the Editor it follows the build target. An unknown value is ignored.
+- The app's promos and links come with each answer and are kept on the device with the settings, ready at once on the
+  next start and offline: `GetPromos`, `PickPromo` (random by weight), `PromoImageUrl`, `GetLink` and the
+  `PromosChanged` event.
+- `LoadPromoImage`: downloads a promo's image for the screen (or a given scale) and keeps it on the device.
+- `PromoShown` and `PromoTapped` count each promo per day (at most 20 promos a day). The SDK never opens a link: the
+  app opens it, after its parental gate in a kids app.
+- Needs Unity's built-in UnityWebRequestTexture module (added as a dependency).
+
 ## [1.0.1] - 2026-12-11
 
 - An Apple privacy manifest (`Runtime/Plugins/iOS/PrivacyInfo.xcprivacy`): no tracking; crash data and product

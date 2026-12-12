@@ -10,6 +10,8 @@ namespace ChartScoutSdk
         /// <summary>Names per entry, "other" included, so the entry never has more than 50.</summary>
         public const int MaxEventNames = 50;
         public const string OtherEvent = "other";
+        /// <summary>Promo ids per entry; past that, extra ids are dropped.</summary>
+        public const int MaxPromoIds = 20;
 
         public string Day;
         public string Version;
@@ -21,6 +23,8 @@ namespace ChartScoutSdk
         public long Sessions;
         public long Seconds;
         public readonly Dictionary<string, long> Events = new Dictionary<string, long>(StringComparer.Ordinal);
+        /// <summary>Cross-promotion counts by promo id.</summary>
+        public readonly Dictionary<string, PromoCount> Promos = new Dictionary<string, PromoCount>(StringComparer.Ordinal);
 
         public void AddSeconds(long seconds)
         {
@@ -41,6 +45,21 @@ namespace ChartScoutSdk
             Events[name] = (Events.TryGetValue(name, out have) ? have : 0) + count;
         }
 
+        /// <summary>Counts a promo shown or tapped. Past 20 ids, new ids are dropped: false when this one was.</summary>
+        public bool AddPromo(string id, long shown, long taps)
+        {
+            PromoCount have;
+            if (!Promos.TryGetValue(id, out have))
+            {
+                if (Promos.Count >= MaxPromoIds) return false;
+                have = new PromoCount();
+                Promos[id] = have;
+            }
+            have.Shown += shown;
+            have.Taps += taps;
+            return true;
+        }
+
         /// <summary>Adds another entry for the same day and version into this one.</summary>
         public void MergeFrom(UsageEntry o)
         {
@@ -51,6 +70,7 @@ namespace ChartScoutSdk
             Sessions += o.Sessions;
             AddSeconds(o.Seconds);
             foreach (var pair in o.Events) AddEvent(pair.Key, pair.Value);
+            foreach (var pair in o.Promos) AddPromo(pair.Key, pair.Value.Shown, pair.Value.Taps);
         }
 
         public void Write(JsonWriter w)
@@ -69,6 +89,13 @@ namespace ChartScoutSdk
             {
                 w.Name("events").BeginObject();
                 foreach (var pair in Events) w.Prop(pair.Key, pair.Value);
+                w.EndObject();
+            }
+            if (Promos.Count > 0)
+            {
+                w.Name("promos").BeginObject();
+                foreach (var pair in Promos)
+                    w.Name(pair.Key).BeginObject().Prop("shown", pair.Value.Shown).Prop("taps", pair.Value.Taps).EndObject();
                 w.EndObject();
             }
             w.EndObject();
@@ -104,8 +131,26 @@ namespace ChartScoutSdk
                     if (pair.Value.Type == JsonType.Number && pair.Value.Number > 0 && Text.IsValidEventName(pair.Key))
                         e.AddEvent(pair.Key, (long)pair.Value.Number);
             }
+            var promos = v.Get("promos");
+            if (promos != null && promos.Type == JsonType.Object)
+            {
+                foreach (var pair in promos.Members)
+                {
+                    if (pair.Value.Type != JsonType.Object || !Text.IsValidPromoId(pair.Key)) continue;
+                    long shown = Math.Max(0, pair.Value.GetLong("shown", 0));
+                    long taps = Math.Max(0, pair.Value.GetLong("taps", 0));
+                    if (shown > 0 || taps > 0) e.AddPromo(pair.Key, shown, taps);
+                }
+            }
             return e;
         }
+    }
+
+    /// <summary>How often one promo was shown and tapped.</summary>
+    internal sealed class PromoCount
+    {
+        public long Shown;
+        public long Taps;
     }
 
     /// <summary>One crash or reported error, as sent.</summary>

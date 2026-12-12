@@ -1,8 +1,8 @@
 # ChartScout SDK for Unity
 
-Usage counts, crash reports and remote settings for your app, from [ChartScout](https://chartscout.com).
+Usage counts, crash reports, remote settings and cross-promotion for your app, from [ChartScout](https://chartscout.com).
 Add the package, start it with your app ID, and your app's page in ChartScout shows daily active devices,
-sessions, your own events and crashes, and lets you change settings without a new build.
+sessions, your own events and crashes, lets you change settings without a new build, and promotes your other apps.
 
 It sends no identifiers of any kind, so it is kids-safe by default. Works on iOS, Android, Meta Quest,
 Windows, Mac, Linux and WebGL, with Unity 2021.3 or later.
@@ -84,6 +84,45 @@ ChartScout.SettingsChanged += () =>
 When there is no such setting (or none has arrived yet), you get the fallback. Settings are for values and
 switches of features already in your app, never for new code.
 
+## Cross-promotion
+
+Show your other apps (or a website) in this one. Set up the promos on the app's **Usage & crashes** page in
+ChartScout, **Cross-promo** tab. They come with each answer and are kept on the device, so the last ones are ready at
+once on the next start, offline too.
+
+```csharp
+ChartScoutPromo promo = ChartScout.PickPromo(); // random by weight; null when there are none
+if (promo != null)
+{
+    ChartScout.LoadPromoImage(promo, texture =>
+    {
+        if (texture == null) return;            // no image (offline and never loaded)
+        promoImage.texture = texture;           // a RawImage, promo.Width x promo.Height points
+        promoButton.gameObject.SetActive(true);
+        ChartScout.PromoShown(promo.Id);        // once each time it appears
+    });
+    promoButton.onClick.AddListener(() =>
+        ParentalGate.Show(() =>                 // your app's own gate: kids apps need one before any link out
+        {
+            Application.OpenURL(promo.Url);
+            ChartScout.PromoTapped(promo.Id);
+        }));
+}
+```
+
+The SDK never opens a link itself. `LoadPromoImage` picks the image for the screen (or pass a scale: 1, 2 or 4) and
+keeps it on the device; the texture is yours to `Destroy`. `GetPromos()` gives all of them,
+`GetLink("rateThisAppURL")` one of the app's links, and `PromosChanged` tells you when new ones arrive.
+
+The promos are those for the store the build is sold in: by default the App Store on iOS and macOS, Google Play on
+Android and Meta on Quest. For a build sold elsewhere, set `Store` (`appstore`, `googleplay`, `amazon`, `samsung`,
+`meta`, `steam` or `other`):
+
+```csharp
+// An Android build for the Amazon Appstore
+ChartScout.Init("csa_...", new ChartScoutOptions { Store = "amazon" });
+```
+
 ## Crashes and errors
 
 Unhandled exceptions are reported on their own, and so is an app that ended while in the foreground without
@@ -106,10 +145,11 @@ it crashes. Everything is saved on the device first and kept until ChartScout ha
 ## What it collects
 
 - **Usage, per day and app version:** whether the device was active that day, week and month, whether it is a new
-  install, days since it was installed, sessions, seconds in the foreground, and counts of your events.
+  install, days since it was installed, sessions, seconds in the foreground, counts of your events, and how often
+  each promo was shown and tapped.
 - **Crashes and errors:** when, the app version, the exception type, message and stack trace, and the last 20
   event names before it.
-- **The device:** platform, OS version and model.
+- **The device:** platform, OS version and model, and the store the build is sold in.
 
 What it doesn't collect: no device ID, advertising ID, install ID, user ID or any other identifier, and no
 location. The IP address is not kept. Each device keeps its own counts and sends only those. Don't put personal

@@ -40,9 +40,11 @@ namespace ChartScoutTests
 
         public void Answer(int status, string text = null) { Done(status, text); }
 
-        public void Ok(bool kidsSafe = false, string settings = "{}", int rev = 1)
+        /// <param name="extra">More of the answer's fields, as JSON without the braces (promoRev, promos, links).</param>
+        public void Ok(bool kidsSafe = false, string settings = "{}", int rev = 1, string extra = null)
         {
-            Done(200, "{\"ok\":true,\"kidsSafe\":" + (kidsSafe ? "true" : "false") + ",\"settingsRev\":" + rev + ",\"settings\":" + settings + "}");
+            Done(200, "{\"ok\":true,\"kidsSafe\":" + (kidsSafe ? "true" : "false") + ",\"settingsRev\":" + rev + ",\"settings\":" + settings +
+                      (extra == null ? "" : "," + extra) + "}");
         }
     }
 
@@ -77,10 +79,12 @@ namespace ChartScoutTests
         public FakeLog Log = new FakeLog();
         public DateTime Now = new DateTime(2026, 12, 11, 10, 0, 0, DateTimeKind.Utc); // a Friday
         public int SettingsChanges;
+        public int PromosChanges;
         public Engine Engine;
         public string AppVersion = "1.4.2";
         public bool DetectExits = true;
         public bool Dev;
+        public string Store = "meta";
 
         public const string AppId = "csa_k3v9q2m8x4w7r1t6p5z0";
 
@@ -99,8 +103,9 @@ namespace ChartScoutTests
                 Model = "Quest 3",
                 DetectExits = DetectExits,
                 Dev = Dev,
+                Store = Store,
             };
-            Engine = new Engine(cfg, Storage, Transport, () => Now, Log, () => SettingsChanges++);
+            Engine = new Engine(cfg, Storage, Transport, () => Now, Log, () => SettingsChanges++, () => PromosChanges++);
             Engine.Start();
             Engine.Send(true);
             return Engine;

@@ -13,4 +13,12 @@ public sealed class ChartScoutOptions
     /// Off by default; Debug.isDebugBuild is one way to set it.
     /// </summary>
     public bool Development { get; set; }
+
+    /// <summary>
+    /// Where this build is sold, for its cross-promotion: appstore, googleplay, amazon, samsung, meta, steam or
+    /// other. Leave it unset to go by the platform: appstore on iOS and macOS, googleplay on Android, meta on Meta
+    /// Quest, other elsewhere (in the Editor, by the build target). Set it for builds sold elsewhere, like "amazon"
+    /// for an Android build for the Amazon Appstore. An unknown value is ignored.
+    /// </summary>
+    public string Store { get; set; }
 }

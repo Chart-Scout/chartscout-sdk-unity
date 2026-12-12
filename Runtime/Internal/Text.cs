@@ -12,6 +12,7 @@ namespace ChartScoutSdk
         public const int MaxMessage = 500;
         public const int MaxStack = 8000;
         public const int MaxEventName = 40;
+        public const int MaxPromoId = 100;
 
         /// <summary>Cuts text to at most max characters without splitting a surrogate pair.</summary>
         public static string Truncate(string s, int max)
@@ -32,6 +33,15 @@ namespace ChartScoutSdk
                           || c == '_' || c == '.' || c == ':' || c == '-';
                 if (!ok) return false;
             }
+            return true;
+        }
+
+        /// <summary>A promo's id as the answer gives it: 1 to 100 characters, not all spaces, no control characters.</summary>
+        public static bool IsValidPromoId(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id) || id.Length > MaxPromoId) return false;
+            foreach (char c in id)
+                if (c < ' ' || c == '\u007f') return false;
             return true;
         }
 

@@ -39,6 +39,8 @@ namespace ChartScoutSdk
         public bool DetectExits = true;
         /// <summary>From the Editor or a development build: ChartScout answers but keeps no usage or crashes.</summary>
         public bool Dev;
+        /// <summary>Where this build is sold (one of the protocol's stores), sent on every request.</summary>
+        public string Store;
     }
 
     /// <summary>
@@ -47,7 +49,7 @@ namespace ChartScoutSdk
     /// </summary>
     internal sealed class Engine
     {
-        public const string SdkVersion = "1.0.1";
+        public const string SdkVersion = "1.1.0";
         public const string StateFile = "state.json";
         public const string SettingsFile = "settings.json";
         public const int MaxRequestBytes = 64000;
@@ -71,10 +73,12 @@ namespace ChartScoutSdk
         readonly Func<DateTime> clock;
         readonly ILog log;
         readonly Action settingsChanged;
+        readonly Action promosChanged;
 
         SdkState state = new SdkState();
         volatile Dictionary<string, JsonValue> settings = NoSettings;
         long settingsRev = -1;
+        volatile PromoSet promos = PromoSet.None;
 
         bool started;
         bool foreground;
@@ -91,13 +95,14 @@ namespace ChartScoutSdk
         DateTime retryNotBefore = DateTime.MinValue;
         bool stoppedUntilRestart;
         int itemCap = int.MaxValue;
-        bool warned400, warned404, warnedSave;
+        bool warned400, warned404, warnedSave, warnedPromoId, warnedPromoLimit;
 
         volatile bool crashSignal;
         readonly Dictionary<string, DateTime> recentCrashes = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         readonly HashSet<string> warnedNames = new HashSet<string>(StringComparer.Ordinal);
 
-        public Engine(EngineConfig cfg, IStorage storage, ITransport transport, Func<DateTime> clock, ILog log, Action settingsChanged)
+        public Engine(EngineConfig cfg, IStorage storage, ITransport transport, Func<DateTime> clock, ILog log,
+                      Action settingsChanged, Action promosChanged = null)
         {
             this.cfg = cfg;
             this.storage = storage;
@@ -105,6 +110,7 @@ namespace ChartScoutSdk
             this.clock = clock;
             this.log = log;
             this.settingsChanged = settingsChanged;
+            this.promosChanged = promosChanged;
         }
 
         /// <summary>A crash was recorded off the main thread and waits to be sent (checked each frame).</summary>
@@ -236,6 +242,31 @@ namespace ChartScoutSdk
 
         // ---- Events and crashes ----
 
+        /// <summary>Counts a promo put on screen (tapped: its link was opened) in today's entry, like events.</summary>
+        public void CountPromo(string id, bool tapped)
+        {
+            string what = tapped ? "PromoTapped" : "PromoShown";
+            if (!Text.IsValidPromoId(id))
+            {
+                bool warn;
+                lock (gate) { warn = !warnedPromoId; warnedPromoId = true; }
+                if (warn) log.Warn(what + "(\"" + Text.Truncate(id, 120) + "\") ignored: promo ids are 1 to 100 characters; pass the promo's Id.");
+                return;
+            }
+            bool warnDropped = false;
+            lock (gate)
+            {
+                if (!started) return;
+                if (state.Entry(clock(), cfg.AppVersion).AddPromo(id, tapped ? 0 : 1, tapped ? 1 : 0)) dirty = true;
+                else
+                {
+                    warnDropped = !warnedPromoLimit;
+                    warnedPromoLimit = true;
+                }
+            }
+            if (warnDropped) log.Info(what + "(\"" + id + "\") not counted: at most " + UsageEntry.MaxPromoIds + " promos are counted per day.");
+        }
+
         public void Track(string name)
         {
             if (!Text.IsValidEventName(name))
@@ -300,12 +331,22 @@ namespace ChartScoutSdk
             if (recentCrashes.Count >= 100) recentCrashes.Clear();
         }
 
-        // ---- Settings ----
+        // ---- Settings and promos ----
 
         public bool TryGetSetting(string key, out JsonValue value)
         {
             value = null;
             return key != null && settings.TryGetValue(key, out value);
+        }
+
+        /// <summary>The promos from the last answer that had them, kept on the device. Any thread.</summary>
+        public IReadOnlyList<ChartScoutPromo> Promos { get { return promos.Promos; } }
+
+        /// <summary>One of the app's links for its store, or null. Any thread.</summary>
+        public string GetLink(string name)
+        {
+            string url;
+            return name != null && promos.Links.TryGetValue(name, out url) ? url : null;
         }
 
         // ---- Sending ----
@@ -358,6 +399,7 @@ namespace ChartScoutSdk
                 .Prop("appId", cfg.AppId)
                 .Prop("sdk", "unity/" + SdkVersion);
             if (cfg.Dev) w.Prop("dev", true);
+            if (!string.IsNullOrEmpty(cfg.Store)) w.Prop("store", cfg.Store);
             w.Name("app").BeginObject().Prop("version", cfg.AppVersion).EndObject();
             w.Name("device").BeginObject().Prop("platform", cfg.Platform);
             if (!string.IsNullOrEmpty(cfg.Os)) w.Prop("os", cfg.Os);
@@ -410,7 +452,7 @@ namespace ChartScoutSdk
         /// <summary>Main thread. What to do with each answer, from the protocol.</summary>
         internal void OnAnswer(int number, int status, string text)
         {
-            bool changed = false, sendMore = false;
+            bool changed = false, newPromos = false, sendMore = false;
             lock (gate)
             {
                 if (!inFlight || number != sendNumber) return; // given up on earlier
@@ -421,7 +463,7 @@ namespace ChartScoutSdk
                 if (status == 200)
                 {
                     state.DropSending();
-                    changed = ApplyAnswer(text);
+                    changed = ApplyAnswer(text, out newPromos);
                     sendMore = leftOver || state.Crashes.Count > 0;
                     log.Info("Sent.");
                 }
@@ -464,7 +506,8 @@ namespace ChartScoutSdk
                 }
                 Save();
             }
-            if (changed) RaiseSettingsChanged();
+            if (changed) Raise(settingsChanged, "SettingsChanged");
+            if (newPromos) Raise(promosChanged, "PromosChanged");
             if (sendMore) Send(false);
         }
 
@@ -476,9 +519,13 @@ namespace ChartScoutSdk
             return string.IsNullOrEmpty(text) ? "(no details)" : Text.Truncate(text, 300);
         }
 
-        /// <summary>Takes kidsSafe and the settings from a 200 answer. True when the settings changed.</summary>
-        bool ApplyAnswer(string text)
+        /// <summary>
+        /// Takes kidsSafe, the settings and the promos from a 200 answer. True when the settings changed;
+        /// promoRevChanged when the answer's promoRev differs from the stored one.
+        /// </summary>
+        bool ApplyAnswer(string text, out bool promoRevChanged)
         {
+            promoRevChanged = false;
             JsonValue root;
             if (!JsonReader.TryParse(text, out root) || root.Type != JsonType.Object) return false;
 
@@ -489,27 +536,53 @@ namespace ChartScoutSdk
                 if (state.KidsSafe) state.ForgetTrails();
             }
 
+            bool changed = false, write = false;
             var values = root.Get("settings");
-            if (values == null || values.Type != JsonType.Object) return false;
-            long rev = root.GetLong("settingsRev", -1);
-            var map = new Dictionary<string, JsonValue>(values.Members, StringComparer.Ordinal);
-            bool changed = !SameSettings(settings, map);
-            if (changed || rev != settingsRev)
+            if (values != null && values.Type == JsonType.Object)
             {
-                settings = map;
-                settingsRev = rev;
-                try
+                long rev = root.GetLong("settingsRev", -1);
+                var map = new Dictionary<string, JsonValue>(values.Members, StringComparer.Ordinal);
+                changed = !SameSettings(settings, map);
+                if (changed || rev != settingsRev)
                 {
-                    var w = new JsonWriter();
-                    w.BeginObject().Prop("settingsRev", rev).Name("settings").RawValue(values.Raw).EndObject();
-                    storage.Write(SettingsFile, w.ToString());
-                }
-                catch (Exception e)
-                {
-                    WarnSaveOnce(e);
+                    settings = map;
+                    settingsRev = rev;
+                    write = true;
                 }
             }
+
+            var newPromos = PromoSet.Read(root);
+            if (newPromos != null)
+            {
+                promoRevChanged = !string.Equals(newPromos.Rev, promos.Rev, StringComparison.Ordinal);
+                if (promoRevChanged || newPromos.ToJson() != promos.ToJson())
+                {
+                    promos = newPromos;
+                    write = true;
+                }
+            }
+
+            if (write) SaveSettings();
             return changed;
+        }
+
+        /// <summary>The settings file: the settings and the promos, so both can be read at once on the next start.</summary>
+        void SaveSettings()
+        {
+            try
+            {
+                var w = new JsonWriter();
+                w.BeginObject().Prop("settingsRev", settingsRev).Name("settings").BeginObject();
+                foreach (var pair in settings) w.Name(pair.Key).RawValue(pair.Value.Raw);
+                w.EndObject();
+                promos.WriteProps(w);
+                w.EndObject();
+                storage.Write(SettingsFile, w.ToString());
+            }
+            catch (Exception e)
+            {
+                WarnSaveOnce(e);
+            }
         }
 
         static bool SameSettings(Dictionary<string, JsonValue> a, Dictionary<string, JsonValue> b)
@@ -523,11 +596,11 @@ namespace ChartScoutSdk
             return true;
         }
 
-        void RaiseSettingsChanged()
+        void Raise(Action handler, string what)
         {
-            if (settingsChanged == null) return;
-            try { settingsChanged(); }
-            catch (Exception e) { log.Info("SettingsChanged: " + e.Message); }
+            if (handler == null) return;
+            try { handler(); }
+            catch (Exception e) { log.Info(what + ": " + e.Message); }
         }
 
         // ---- Internals (called with the gate held) ----
@@ -596,9 +669,12 @@ namespace ChartScoutSdk
                 string text = storage.Read(SettingsFile);
                 if (text == null || !JsonReader.TryParse(text, out root) || root.Type != JsonType.Object) return;
                 var values = root.Get("settings");
-                if (values == null || values.Type != JsonType.Object) return;
-                settings = new Dictionary<string, JsonValue>(values.Members, StringComparer.Ordinal);
-                settingsRev = root.GetLong("settingsRev", -1);
+                if (values != null && values.Type == JsonType.Object)
+                {
+                    settings = new Dictionary<string, JsonValue>(values.Members, StringComparer.Ordinal);
+                    settingsRev = root.GetLong("settingsRev", -1);
+                }
+                promos = PromoSet.Read(root) ?? PromoSet.None;
             }
             catch (Exception e)
             {

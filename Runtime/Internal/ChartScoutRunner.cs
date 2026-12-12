@@ -83,6 +83,12 @@ namespace ChartScoutSdk
             StartCoroutine(PostRoutine(url, body, done));
         }
 
+        /// <summary>Loads a promo image over the next frames; done gets the texture or null.</summary>
+        internal void LoadImage(string url, string folder, Action<Texture2D> done)
+        {
+            StartCoroutine(PromoImages.Load(url, folder, done));
+        }
+
         IEnumerator PostRoutine(string url, byte[] body, Action<int, string> done)
         {
             UnityWebRequest request = null;

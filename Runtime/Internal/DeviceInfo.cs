@@ -46,5 +46,54 @@ namespace ChartScoutSdk
         {
             return platform != "ios" && platform != "android" && platform != "quest";
         }
+
+        /// <summary>The protocol's stores.</summary>
+        public static readonly string[] Stores = { "appstore", "googleplay", "amazon", "samsung", "meta", "steam", "other" };
+
+        /// <summary>Where a build for this platform is sold unless the app says otherwise.</summary>
+        public static string DefaultStore(string platform)
+        {
+            switch (platform)
+            {
+                case "ios":
+                case "mac": return "appstore";
+                case "android": return "googleplay";
+                case "quest": return "meta";
+                default: return "other";
+            }
+        }
+
+        /// <summary>
+        /// The store sent on every request: the app's own choice (any case, spaces trimmed) when it is one of the
+        /// protocol's, else the platform's default. unknown is set when the app gave a value that isn't a store.
+        /// </summary>
+        public static string Store(string requested, string platform, out bool unknown)
+        {
+            unknown = false;
+            if (!string.IsNullOrWhiteSpace(requested))
+            {
+                string store = requested.Trim().ToLowerInvariant();
+                if (Array.IndexOf(Stores, store) >= 0) return store;
+                unknown = true;
+            }
+            return DefaultStore(platform);
+        }
+
+        /// <summary>
+        /// In the Editor, the platform of the active build target (Unity defines UNITY_ANDROID and the like for it),
+        /// so Play mode asks for the promos of the store being built for. Null for other targets.
+        /// </summary>
+        public static string EditorBuildTarget()
+        {
+#if UNITY_ANDROID
+            return "android";
+#elif UNITY_IOS
+            return "ios";
+#elif UNITY_STANDALONE_OSX
+            return "mac";
+#else
+            return null;
+#endif
+        }
     }
 }

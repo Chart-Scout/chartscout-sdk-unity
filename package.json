@@ -1,13 +1,14 @@
 {
   "name": "com.chartscout.sdk",
   "displayName": "ChartScout",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "unity": "2021.3",
-  "description": "Usage counts, crash reports and remote settings for your app, from ChartScout. Sends no identifiers, so it is kids-safe by default.",
+  "description": "Usage counts, crash reports, remote settings and cross-promotion for your app, from ChartScout. Sends no identifiers, so it is kids-safe by default.",
   "keywords": [
     "analytics",
     "crash reporting",
     "remote settings",
+    "cross-promotion",
     "kids",
     "coppa"
   ],
@@ -21,6 +22,7 @@
   "changelogUrl": "https://github.com/Chart-Scout/chartscout-sdk-unity/blob/main/CHANGELOG.md",
   "licensesUrl": "https://github.com/Chart-Scout/chartscout-sdk-unity/blob/main/LICENSE",
   "dependencies": {
-    "com.unity.modules.unitywebrequest": "1.0.0"
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.modules.unitywebrequesttexture": "1.0.0"
   }
 }
