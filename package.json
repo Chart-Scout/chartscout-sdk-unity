@@ -17,9 +17,9 @@
     "url": "https://chartscout.com"
   },
   "license": "MIT",
-  "documentationUrl": "https://github.com/michaeloder/chartscout-sdk-unity#readme",
-  "changelogUrl": "https://github.com/michaeloder/chartscout-sdk-unity/blob/main/CHANGELOG.md",
-  "licensesUrl": "https://github.com/michaeloder/chartscout-sdk-unity/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Chart-Scout/chartscout-sdk-unity#readme",
+  "changelogUrl": "https://github.com/Chart-Scout/chartscout-sdk-unity/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Chart-Scout/chartscout-sdk-unity/blob/main/LICENSE",
   "dependencies": {
     "com.unity.modules.unitywebrequest": "1.0.0"
   }

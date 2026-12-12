@@ -12,7 +12,7 @@ Windows, Mac, Linux and WebGL, with Unity 2021.3 or later.
 In Unity: **Window > Package Manager > + > Add package from git URL** and enter
 
 ```
-https://github.com/michaeloder/chartscout-sdk-unity.git
+https://github.com/Chart-Scout/chartscout-sdk-unity.git
 ```
 
 ## Start
