@@ -21,4 +21,13 @@ public sealed class ChartScoutOptions
     /// for an Android build for the Amazon Appstore. An unknown value is ignored.
     /// </summary>
     public string Store { get; set; }
+
+    /// <summary>
+    /// On desktop and WebGL, losing window focus counts as going to the background (no play time is counted, and an
+    /// app that ends then isn't reported as having closed unexpectedly), except while an XR headset is in use. Set
+    /// this to ignore window focus altogether and say yourself when the app goes to the background and comes back,
+    /// with <see cref="ChartScout.SetForeground"/>: for example a PC VR app following its OpenXR session's focus.
+    /// Pausing still counts either way. Off by default.
+    /// </summary>
+    public bool IgnoreWindowFocus { get; set; }
 }

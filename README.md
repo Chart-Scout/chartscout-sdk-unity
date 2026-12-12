@@ -1,7 +1,7 @@
 # ChartScout SDK for Unity
 
 Usage counts, crash reports, remote settings and cross-promotion for your app, from [ChartScout](https://chartscout.com).
-Add the package, start it with your app ID, and your app's page in ChartScout shows daily active devices,
+Add the package, start it with your ChartScout ID, and your app's page in ChartScout shows daily active devices,
 sessions, your own events and crashes, lets you change settings without a new build, and promotes your other apps.
 
 It sends no identifiers of any kind, so it is kids-safe by default. Works on iOS, Android, Meta Quest,
@@ -17,7 +17,7 @@ https://github.com/Chart-Scout/chartscout-sdk-unity.git
 
 ## Start
 
-Copy your app ID from the app's **Usage & crashes** page in ChartScout (Set up tab) and start ChartScout as early
+Copy your ChartScout ID from the app's **Usage & crashes** page in ChartScout (Set up tab) and start ChartScout as early
 as you can, once:
 
 ```csharp
@@ -52,7 +52,26 @@ counts. To do the same for development builds, set `Development`; `Debug.isDebug
 ChartScout.Init("csa_...", new ChartScoutOptions { Development = Debug.isDebugBuild });
 ```
 
-It is off by default, so only builds you mark are left out.
+It is off by default, so only builds you mark are left out. Development runs also keep their own data on the
+device, apart from the real app's, so a test run never uses up the device's "new install" or "active today".
+
+## PC VR and the background
+
+Play time counts only while the app is in the foreground, and an app that ends in the foreground without closing is
+reported as having closed unexpectedly. On phones and Quest the background is when the app is paused. On desktop and
+WebGL losing window focus counts too, except while an XR headset is in use: in PC VR the desktop window often never
+has focus.
+
+An app that knows better, like a PC VR app following its OpenXR session's focus, can ignore window focus and say
+itself when it goes to the background and comes back:
+
+```csharp
+ChartScout.Init("csa_...", new ChartScoutOptions { IgnoreWindowFocus = true });
+
+// When the headset session loses or regains focus (main thread):
+ChartScout.SetForeground(false);
+ChartScout.SetForeground(true);
+```
 
 ## Count events
 
@@ -141,6 +160,11 @@ ChartScout.ReportError(e, fatal: true); // the app can't go on
 ChartScout sends once when the app starts, when it goes to the background if there is something new, and when
 it crashes. Everything is saved on the device first and kept until ChartScout has it, so nothing is lost offline.
 `ChartScout.Flush()` sends now, but you rarely need it. No call ever throws into your app.
+
+What's waiting is kept in `Application.persistentDataPath/ChartScout/<ChartScout ID>/` (development runs in its `dev`
+folder), so two apps with the same company and product names never mix their counts. Data kept by SDKs before 1.1.0
+straight in `ChartScout/` moves into the ChartScout ID's folder on its first real run, so players aren't counted as new
+installs again.
 
 ## What it collects
 

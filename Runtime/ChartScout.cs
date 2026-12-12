@@ -39,7 +39,7 @@ public static class ChartScout
     /// Starts ChartScout. Call it once, from the main thread, as early as you can (a
     /// [RuntimeInitializeOnLoadMethod] or the first scene's Awake). Calling it again does nothing.
     /// </summary>
-    /// <param name="appId">The app ID from the app's Usage &amp; crashes page in ChartScout (Set up tab), like csa_k3v9q2m8x4w7r1t6p5z0.</param>
+    /// <param name="appId">The ChartScout ID from the app's Usage &amp; crashes page in ChartScout (Set up tab), like csa_k3v9q2m8x4w7r1t6p5z0.</param>
     /// <param name="options">Optional: the store this build is sold in, development builds, debug logging, another base address for testing.</param>
     public static void Init(string appId, ChartScoutOptions options = null)
     {
@@ -64,7 +64,7 @@ public static class ChartScout
                 }
                 if (!Text.IsValidAppId(appId))
                 {
-                    UnityEngine.Debug.LogWarning("[ChartScout] Init: \"" + appId + "\" is not an app ID. App IDs are csa_ followed by 20 " +
+                    UnityEngine.Debug.LogWarning("[ChartScout] Init: \"" + appId + "\" is not a ChartScout ID. ChartScout IDs are csa_ followed by 20 " +
                                      "lowercase letters and digits; copy yours from the app's Usage & crashes page (Set up tab) in ChartScout.");
                     return;
                 }
@@ -99,21 +99,25 @@ public static class ChartScout
                     Dev = UnityEngine.Application.isEditor || options.Development,
                     Store = store,
                 };
+                var newLog = new UnityLog(options.DebugLogging);
                 // persistentDataPath can only be read on the main thread: kept here for crashes on other threads.
-                var storage = new FileStorage(Path.Combine(UnityEngine.Application.persistentDataPath, "ChartScout"));
+                // A folder per ChartScout ID (apps with the same company and product names share persistentDataPath),
+                // and another for development runs, so they never use up a real install's counts.
+                var storage = new FileStorage(FileStorage.AppFolder(
+                    Path.Combine(UnityEngine.Application.persistentDataPath, "ChartScout"), appId, cfg.Dev, newLog.Info));
                 // Images can be downloaded again, so they go in the cache folder (on iOS, out of the iCloud backup).
                 // WebGL can't read files through an address; there the browser keeps the images instead.
                 promoImageFolder = platform == "webgl" ? null
-                    : Path.Combine(UnityEngine.Application.temporaryCachePath, "ChartScout", "promo-images");
+                    : Path.Combine(UnityEngine.Application.temporaryCachePath, "ChartScout", appId, "promo-images");
 
                 var go = new UnityEngine.GameObject("ChartScout");
                 go.hideFlags = UnityEngine.HideFlags.HideInHierarchy | UnityEngine.HideFlags.HideInInspector;
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 var newRunner = go.AddComponent<ChartScoutRunner>();
-                var newLog = new UnityLog(options.DebugLogging);
                 var newEngine = new Engine(cfg, storage, newRunner, () => DateTime.UtcNow, newLog, RaiseSettingsChanged, RaisePromosChanged);
                 newRunner.Log = newLog;
                 newRunner.FocusLossIsBackground = DeviceInfo.FocusLossIsBackground(platform);
+                newRunner.IgnoreWindowFocus = options.IgnoreWindowFocus;
 
                 newEngine.Start();
                 newRunner.Engine = newEngine;
@@ -174,6 +178,34 @@ public static class ChartScout
             var e = engine;
             if (e == null) return;
             if (e.RecordCrash(CrashRecord.KindError, fatal, "Error", message ?? "", CallerStack())) SendIfMainThread(e);
+        }
+        catch (Exception ex)
+        {
+            InternalError(ex);
+        }
+    }
+
+    /// <summary>
+    /// Tells ChartScout the app is in the foreground (true) or has gone to the background (false), when the app knows
+    /// better than Unity's pause and window focus: for example a PC VR app following its OpenXR session's focus (with
+    /// <see cref="ChartScoutOptions.IgnoreWindowFocus"/>). Play time is counted only in the foreground, and an app
+    /// that ends in the foreground without closing is reported as having closed unexpectedly. Call it from the main
+    /// thread; calling it twice the same way does nothing.
+    /// </summary>
+    public static void SetForeground(bool foreground)
+    {
+        try
+        {
+            var e = engine;
+            if (e == null) return;
+            if (Thread.CurrentThread.ManagedThreadId != mainThreadId)
+            {
+                if (log != null) log.Warn("SetForeground was called off the main thread and was ignored.");
+                return;
+            }
+            if (foreground) e.Foreground();
+            else e.Background();
+            if (log != null) log.Info(foreground ? "The app says it's in the foreground." : "The app says it went to the background.");
         }
         catch (Exception ex)
         {

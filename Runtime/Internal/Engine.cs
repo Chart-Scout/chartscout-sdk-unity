@@ -483,7 +483,7 @@ namespace ChartScoutSdk
                     if (!warned404)
                     {
                         warned404 = true;
-                        log.Warn("ChartScout doesn't know the app ID " + cfg.AppId +
+                        log.Warn("No app in ChartScout has the ChartScout ID " + cfg.AppId +
                                  ". Check it on the app's Usage & crashes page (Set up tab). The data is kept and sent on the next start.");
                     }
                 }

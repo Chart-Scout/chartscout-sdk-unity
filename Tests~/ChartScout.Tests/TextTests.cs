@@ -73,9 +73,9 @@ namespace ChartScoutTests
                 Check.True(Text.IsValidEventName(ok), "valid name " + ok);
             foreach (var bad in new[] { null, "", new string('x', 41), "level complete", "é", "a/b" })
                 Check.True(!Text.IsValidEventName(bad), "invalid name " + bad);
-            Check.True(Text.IsValidAppId("csa_k3v9q2m8x4w7r1t6p5z0"), "valid app ID");
+            Check.True(Text.IsValidAppId("csa_k3v9q2m8x4w7r1t6p5z0"), "valid ChartScout ID");
             foreach (var bad in new[] { null, "", "csa_K3V9Q2M8X4W7R1T6P5Z0", "csa_k3v9q2m8x4w7r1t6p5z", "csb_k3v9q2m8x4w7r1t6p5z0", "csa_k3v9q2m8x4w7r1t6p5z0 " })
-                Check.True(!Text.IsValidAppId(bad), "invalid app ID " + bad);
+                Check.True(!Text.IsValidAppId(bad), "invalid ChartScout ID " + bad);
         }
 
         [Test]

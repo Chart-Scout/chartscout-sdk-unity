@@ -47,6 +47,19 @@ namespace ChartScoutSdk
             return platform != "ios" && platform != "android" && platform != "quest";
         }
 
+        /// <summary>An XR headset is in use (a PC VR app's headset is running): window focus then means nothing.</summary>
+        public static bool XrHeadsetActive()
+        {
+            try
+            {
+                return UnityEngine.XR.XRSettings.isDeviceActive;
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
         /// <summary>The protocol's stores.</summary>
         public static readonly string[] Stores = { "appstore", "googleplay", "amazon", "samsung", "meta", "steam", "other" };
 

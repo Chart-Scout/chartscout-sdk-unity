@@ -17,6 +17,7 @@ namespace ChartScoutSdk
         internal Engine Engine;
         internal UnityLog Log;
         internal bool FocusLossIsBackground;
+        internal bool IgnoreWindowFocus;
         float nextTick;
 
         void Update()
@@ -58,9 +59,11 @@ namespace ChartScoutSdk
         {
             try
             {
-                if (Engine == null) return;
+                if (Engine == null || IgnoreWindowFocus) return;
                 if (focused) Engine.Foreground();
-                else if (FocusLossIsBackground) Engine.Background();
+                // In PC VR the desktop window often never has focus (the player is in the headset), so losing it
+                // says nothing while a headset is in use.
+                else if (FocusLossIsBackground && !DeviceInfo.XrHeadsetActive()) Engine.Background();
             }
             catch (Exception e)
             {

@@ -16,6 +16,18 @@ Cross-promotion, following the additions of 2026-12-12 to version 1 of the Chart
   app opens it, after its parental gate in a kids app.
 - Needs Unity's built-in UnityWebRequestTexture module (added as a dependency).
 
+PC VR and storage:
+
+- On desktop, losing window focus no longer counts as going to the background while an XR headset is in use (in PC
+  VR the desktop window often never has focus, so play time was undercounted and unexpected closes went
+  unreported). Needs Unity's built-in VR module (added as a dependency).
+- `ChartScoutOptions.IgnoreWindowFocus` and `ChartScout.SetForeground(bool)`: ignore window focus and say yourself
+  when the app goes to the background and comes back, for example from an OpenXR session's focus.
+- Stored data is kept per ChartScout ID, in `persistentDataPath/ChartScout/<ChartScout ID>/`, and development runs (the Editor,
+  `Development`) keep theirs in its `dev` folder: apps with the same company and product names no longer share
+  counts, and test runs no longer use up a device's "new install" or "active today". Data from earlier SDKs moves
+  into the ChartScout ID's folder on its first real run. Promo images are cached per ChartScout ID too.
+
 ## [1.0.1] - 2026-12-11
 
 - An Apple privacy manifest (`Runtime/Plugins/iOS/PrivacyInfo.xcprivacy`): no tracking; crash data and product
