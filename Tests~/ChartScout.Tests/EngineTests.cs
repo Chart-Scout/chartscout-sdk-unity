@@ -32,7 +32,7 @@ namespace ChartScoutTests
             Check.Equal("https://chartscout.test/sdk/v1/send", r.Url, "address");
             var body = r.Body;
             Check.Equal(Device.AppId, body.GetString("appId"), "appId");
-            Check.Equal("unity/1.0.0", body.GetString("sdk"), "sdk");
+            Check.Equal("unity/1.0.1", body.GetString("sdk"), "sdk");
             Check.Equal("1.4.2", body.Get("app").GetString("version"), "app version");
             Check.Equal("quest", r.Device.GetString("platform"), "platform");
             Check.Equal("14", r.Device.GetString("os"), "os");

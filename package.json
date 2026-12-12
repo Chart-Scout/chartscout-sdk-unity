@@ -1,7 +1,7 @@
 {
   "name": "com.chartscout.sdk",
   "displayName": "ChartScout",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "unity": "2021.3",
   "description": "Usage counts, crash reports and remote settings for your app, from ChartScout. Sends no identifiers, so it is kids-safe by default.",
   "keywords": [

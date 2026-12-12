@@ -128,6 +128,11 @@ What to declare for ChartScout (add whatever your app collects itself):
 - **Google Play data safety:** Crash logs (App info and performance) and App interactions (App activity), for
   Analytics. Collected, not shared, encrypted in transit; none of it is tied to a user or used for tracking.
 
+**Apple privacy manifest:** the package carries one (`Runtime/Plugins/iOS/PrivacyInfo.xcprivacy`): no tracking,
+Crash Data and Product Interaction, not linked, for Analytics, and no required-reason APIs. If your Unity version
+doesn't copy a package's manifest into the Xcode project, add those two collected data types to your app's own
+`Assets/Plugins/PrivacyInfo.xcprivacy`.
+
 ## Development
 
 `Tests~` (Unity ignores it) builds the Runtime sources against small UnityEngine stand-ins and tests the parts

@@ -47,7 +47,7 @@ namespace ChartScoutSdk
     /// </summary>
     internal sealed class Engine
     {
-        public const string SdkVersion = "1.0.0";
+        public const string SdkVersion = "1.0.1";
         public const string StateFile = "state.json";
         public const string SettingsFile = "settings.json";
         public const int MaxRequestBytes = 64000;

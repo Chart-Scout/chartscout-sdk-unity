@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.1] - 2026-12-11
+
+- An Apple privacy manifest (`Runtime/Plugins/iOS/PrivacyInfo.xcprivacy`): no tracking; crash data and product
+  interaction, not linked to the user, for analytics. The SDK's own code calls none of Apple's required-reason APIs.
+
 ## [1.0.0] - 2026-12-11
 
 First release, following version 1 of the ChartScout SDK protocol.
