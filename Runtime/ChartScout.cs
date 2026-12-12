@@ -100,10 +100,11 @@ public static class ChartScout
                     Store = store,
                 };
                 // persistentDataPath can only be read on the main thread: kept here for crashes on other threads.
-                string folder = Path.Combine(UnityEngine.Application.persistentDataPath, "ChartScout");
-                var storage = new FileStorage(folder);
+                var storage = new FileStorage(Path.Combine(UnityEngine.Application.persistentDataPath, "ChartScout"));
+                // Images can be downloaded again, so they go in the cache folder (on iOS, out of the iCloud backup).
                 // WebGL can't read files through an address; there the browser keeps the images instead.
-                promoImageFolder = platform == "webgl" ? null : Path.Combine(folder, "promo-images");
+                promoImageFolder = platform == "webgl" ? null
+                    : Path.Combine(UnityEngine.Application.temporaryCachePath, "ChartScout", "promo-images");
 
                 var go = new UnityEngine.GameObject("ChartScout");
                 go.hideFlags = UnityEngine.HideFlags.HideInHierarchy | UnityEngine.HideFlags.HideInInspector;

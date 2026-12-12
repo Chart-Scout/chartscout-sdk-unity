@@ -10,8 +10,10 @@ using UnityEngine.Networking;
 namespace ChartScoutSdk
 {
     /// <summary>
-    /// Loads promo images: from the device when kept there, else downloaded and then kept. An image address never
-    /// changes what it serves (its v parameter changes instead), so a kept file is good for as long as it is there.
+    /// Loads promo images: from the device when kept there, else downloaded and then kept, in a folder under
+    /// Application.temporaryCachePath (the system may clear it; the images are then downloaded again). An image
+    /// address never changes what it serves (its v parameter changes instead), so a kept file is good for as long as
+    /// it is there.
     /// </summary>
     internal static class PromoImages
     {

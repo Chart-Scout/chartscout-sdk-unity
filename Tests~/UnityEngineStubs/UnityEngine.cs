@@ -52,6 +52,7 @@ namespace UnityEngine
         public static RuntimePlatform platform { get; set; } = RuntimePlatform.WindowsPlayer;
         public static string version { get; set; } = "1.0";
         public static string persistentDataPath { get; set; } = "";
+        public static string temporaryCachePath { get; set; } = "";
 
         /// <summary>Test helper: what Unity does when something is logged.</summary>
         public static void RaiseLog(string condition, string stackTrace, LogType type)

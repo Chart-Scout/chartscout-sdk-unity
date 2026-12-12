@@ -10,7 +10,8 @@ Cross-promotion, following the additions of 2026-12-12 to version 1 of the Chart
 - The app's promos and links come with each answer and are kept on the device with the settings, ready at once on the
   next start and offline: `GetPromos`, `PickPromo` (random by weight), `PromoImageUrl`, `GetLink` and the
   `PromosChanged` event.
-- `LoadPromoImage`: downloads a promo's image for the screen (or a given scale) and keeps it on the device.
+- `LoadPromoImage`: downloads a promo's image for the screen (or a given scale) and keeps it in the app's cache
+  folder (`Application.temporaryCachePath`), out of the iCloud backup on iOS.
 - `PromoShown` and `PromoTapped` count each promo per day (at most 20 promos a day). The SDK never opens a link: the
   app opens it, after its parental gate in a kids app.
 - Needs Unity's built-in UnityWebRequestTexture module (added as a dependency).
