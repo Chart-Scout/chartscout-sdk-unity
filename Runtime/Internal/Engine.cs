@@ -35,6 +35,8 @@ namespace ChartScoutSdk
         public string Platform;
         public string Os;
         public string Model;
+        /// <summary>phone, tablet, headset, tv, computer or other: sent for every app, unlike the model.</summary>
+        public string DeviceType;
         /// <summary>Off where the SDK can't see the app close (WebGL: closing the tab looks like a crash).</summary>
         public bool DetectExits = true;
         /// <summary>From the Editor or a development build: ChartScout answers but keeps no usage or crashes.</summary>
@@ -49,12 +51,13 @@ namespace ChartScoutSdk
     /// </summary>
     internal sealed class Engine
     {
-        public const string SdkVersion = "1.1.0";
+        public const string SdkVersion = "1.2.0";
         public const string StateFile = "state.json";
         public const string SettingsFile = "settings.json";
         public const int MaxRequestBytes = 64000;
         public const int MaxUsagePerRequest = 31;
         public const int MaxCrashesPerRequest = 10;
+        public const int MaxSessionsPerRequest = 20;
 
         public static readonly TimeSpan NewSessionAfter = TimeSpan.FromMinutes(30);
         public static readonly TimeSpan BackgroundSendAfter = TimeSpan.FromMinutes(5);
@@ -85,6 +88,8 @@ namespace ChartScoutSdk
         DateTime foregroundSince;
         DateTime? backgroundSince;
         DateTime nextSave;
+        /// <summary>When the running session started.</summary>
+        DateTime sessionStart;
         bool dirty;
 
         bool inFlight;
@@ -95,6 +100,9 @@ namespace ChartScoutSdk
         DateTime retryNotBefore = DateTime.MinValue;
         bool stoppedUntilRestart;
         int itemCap = int.MaxValue;
+        /// <summary>Session events per request, less after ChartScout said a request was too large.</summary>
+        int sessionEventCap = int.MaxValue;
+        int sentSessions, sentSessionEvents;
         bool warned400, warned404, warnedSave, warnedPromoId, warnedPromoLimit;
 
         volatile bool crashSignal;
@@ -143,6 +151,7 @@ namespace ChartScoutSdk
                         Message = "The app ended while in the foreground without closing (a native crash, the system ending it, or a freeze the user quit).",
                         Stack = "",
                         Trail = state.KidsSafe || state.Trail.Count == 0 ? null : new List<string>(state.Trail),
+                        Session = state.KidsSafe || state.Running == null ? null : state.Running.Id,
                     });
                     log.Info("The last run ended unseen in the foreground; queued an exit report.");
                 }
@@ -152,7 +161,7 @@ namespace ChartScoutSdk
                 foreground = true;
                 foregroundSince = now;
                 nextSave = now + SaveEvery;
-                state.Entry(now, cfg.AppVersion).Sessions++;
+                BeginSession(now);
                 Save();
             }
         }
@@ -176,9 +185,10 @@ namespace ChartScoutSdk
             if (send) Send(false);
         }
 
-        /// <summary>Main thread. The app came back to the foreground.</summary>
+        /// <summary>Main thread. The app came back to the foreground; a new session is sent at once, as at the start.</summary>
         public void Foreground()
         {
+            bool newSession;
             lock (gate)
             {
                 if (!started || foreground) return;
@@ -187,11 +197,16 @@ namespace ChartScoutSdk
                 foregroundSince = now;
                 nextSave = now + SaveEvery;
                 SetMark(now);
-                if (backgroundSince.HasValue && now - backgroundSince.Value >= NewSessionAfter)
-                    state.Entry(now, cfg.AppVersion).Sessions++;
+                newSession = backgroundSince.HasValue && now - backgroundSince.Value >= NewSessionAfter;
+                if (newSession)
+                {
+                    BeginSession(now);
+                    if (inFlight) leftOver = true; // sent once the request on its way is answered
+                }
                 backgroundSince = null;
                 Save();
             }
+            if (newSession) Send(false);
         }
 
         /// <summary>Main thread. The app is closing: add the seconds, clear the mark, save. No send.</summary>
@@ -279,7 +294,10 @@ namespace ChartScoutSdk
             lock (gate)
             {
                 if (!started) return;
-                state.Entry(clock(), cfg.AppVersion).AddEvent(name, 1);
+                var now = clock();
+                state.Entry(now, cfg.AppVersion).AddEvent(name, 1);
+                var session = state.Running;
+                if (session != null) session.AddEvent(name, (long)Math.Floor((now - sessionStart).TotalSeconds));
                 if (!state.KidsSafe) state.PushTrail(name);
                 dirty = true;
             }
@@ -313,6 +331,7 @@ namespace ChartScoutSdk
                     Message = Text.Truncate(message ?? "", Text.MaxMessage),
                     Stack = stack,
                     Trail = state.KidsSafe || state.Trail.Count == 0 ? null : new List<string>(state.Trail),
+                    Session = state.KidsSafe || state.Running == null ? null : state.Running.Id,
                 });
                 if (fatal && state.Mark != null) state.Mark.Fatal = true;
                 Accrue(now);
@@ -356,7 +375,7 @@ namespace ChartScoutSdk
         {
             byte[] body;
             int number;
-            int usageCount, crashCount;
+            int usageCount, crashCount, sessionCount;
             lock (gate)
             {
                 if (!started || inFlight || stoppedUntilRestart) return;
@@ -366,6 +385,7 @@ namespace ChartScoutSdk
                 if (!start && !state.HasWaiting) return;
 
                 string json = BuildRequest(out usageCount, out crashCount);
+                sessionCount = sentSessions;
                 state.SendingUsage.AddRange(state.Usage.GetRange(0, usageCount));
                 state.Usage.RemoveRange(0, usageCount);
                 state.SendingCrashes.AddRange(state.Crashes.GetRange(0, crashCount));
@@ -379,7 +399,7 @@ namespace ChartScoutSdk
                 Save();
                 body = Encoding.UTF8.GetBytes(json);
             }
-            log.Info("Sending " + usageCount + " usage entries and " + crashCount + " crashes (" + body.Length + " bytes).");
+            log.Info("Sending " + usageCount + " usage entries, " + sessionCount + " sessions and " + crashCount + " crashes (" + body.Length + " bytes).");
             try
             {
                 transport.Post(cfg.Url, body, (status, text) => OnAnswer(number, status, text));
@@ -391,7 +411,10 @@ namespace ChartScoutSdk
             }
         }
 
-        /// <summary>The request JSON with as many waiting items as fit (and the counts taken from the front of each list).</summary>
+        /// <summary>
+        /// The request JSON with as many waiting items as fit (and the counts taken from the front of each list).
+        /// The sessions in it are marked as being sent.
+        /// </summary>
         internal string BuildRequest(out int usageCount, out int crashCount)
         {
             var w = new JsonWriter();
@@ -402,13 +425,14 @@ namespace ChartScoutSdk
             if (!string.IsNullOrEmpty(cfg.Store)) w.Prop("store", cfg.Store);
             w.Name("app").BeginObject().Prop("version", cfg.AppVersion).EndObject();
             w.Name("device").BeginObject().Prop("platform", cfg.Platform);
+            if (!string.IsNullOrEmpty(cfg.DeviceType)) w.Prop("type", cfg.DeviceType);
             if (!string.IsNullOrEmpty(cfg.Os)) w.Prop("os", cfg.Os);
             if (!state.KidsSafe && !string.IsNullOrEmpty(cfg.Model)) w.Prop("model", cfg.Model);
             w.EndObject();
             string head = w.ToString();
 
-            // Room for ,"usage":[] ,"crashes":[] and the closing brace.
-            int size = Encoding.UTF8.GetByteCount(head) + 30;
+            // Room for ,"usage":[] ,"crashes":[] ,"sessions":[] and the closing brace.
+            int size = Encoding.UTF8.GetByteCount(head) + 45;
             int cap = itemCap;
             bool withTrail = !state.KidsSafe;
 
@@ -431,6 +455,35 @@ namespace ChartScoutSdk
                 crashes.Add(s);
             }
 
+            // Sessions last: what they hold is in the usage counts too.
+            var sessions = new List<string>();
+            int eventsLeft = sessionEventCap;
+            sentSessionEvents = 0;
+            foreach (var session in state.Sessions)
+            {
+                if (sessions.Count >= MaxSessionsPerRequest || usage.Count + crashes.Count + sessions.Count >= cap) break;
+                if (!session.Waiting) continue;
+                int events = Math.Min(session.Events.Count, eventsLeft);
+                string s = session.ToJson(events);
+                int bytes = Encoding.UTF8.GetByteCount(s) + 1;
+                // Too long for what's left: as many of its events as fit, the rest in the next request.
+                while (size + bytes > MaxRequestBytes && events > 1)
+                {
+                    events /= 2;
+                    s = session.ToJson(events);
+                    bytes = Encoding.UTF8.GetByteCount(s) + 1;
+                }
+                if (size + bytes > MaxRequestBytes) break;
+                size += bytes;
+                sessions.Add(s);
+                session.MarkSending(events);
+                sentSessionEvents += events;
+                eventsLeft -= events;
+                // A session goes in order, so one cut short ends the list.
+                if (events < session.Events.Count) break;
+            }
+            sentSessions = sessions.Count;
+
             if (usage.Count > 0)
             {
                 w.Name("usage").BeginArray();
@@ -441,6 +494,12 @@ namespace ChartScoutSdk
             {
                 w.Name("crashes").BeginArray();
                 foreach (var s in crashes) w.RawValue(s);
+                w.EndArray();
+            }
+            if (sessions.Count > 0)
+            {
+                w.Name("sessions").BeginArray();
+                foreach (var s in sessions) w.RawValue(s);
                 w.EndArray();
             }
             w.EndObject();
@@ -458,7 +517,7 @@ namespace ChartScoutSdk
                 if (!inFlight || number != sendNumber) return; // given up on earlier
                 inFlight = false;
                 var now = clock();
-                int sent = state.SendingUsage.Count + state.SendingCrashes.Count;
+                int sent = state.SendingUsage.Count + state.SendingCrashes.Count + sentSessions;
 
                 if (status == 200)
                 {
@@ -489,7 +548,12 @@ namespace ChartScoutSdk
                 }
                 else if (status == 413)
                 {
-                    if (sent <= 1) state.DropSending();
+                    if (sent <= 1 && sentSessionEvents > 1)
+                    {
+                        state.ReturnSending();
+                        sessionEventCap = sentSessionEvents / 2;
+                    }
+                    else if (sent <= 1) state.DropSending();
                     else
                     {
                         state.ReturnSending();
@@ -605,6 +669,14 @@ namespace ChartScoutSdk
 
         // ---- Internals (called with the gate held) ----
 
+        /// <summary>Counts a session for today and starts its record.</summary>
+        void BeginSession(DateTime now)
+        {
+            state.Entry(now, cfg.AppVersion).Sessions++;
+            state.BeginSession(SessionRecord.Begin(now, cfg.AppVersion, cfg.Os));
+            sessionStart = now;
+        }
+
         void SetMark(DateTime now)
         {
             string at = Days.Timestamp(now);
@@ -628,6 +700,8 @@ namespace ChartScoutSdk
                 foregroundSince = foregroundSince.AddSeconds(seconds);
             }
             state.Entry(now, cfg.AppVersion).AddSeconds(seconds);
+            var session = state.Running;
+            if (session != null) session.AddSeconds(seconds);
             dirty = true;
         }
 

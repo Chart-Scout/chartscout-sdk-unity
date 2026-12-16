@@ -92,6 +92,8 @@ public static class ChartScout
                     Platform = platform,
                     Os = Text.ParseOsVersion(UnityEngine.SystemInfo.operatingSystem),
                     Model = DeviceInfo.Model(rawModel),
+                    DeviceType = DeviceInfo.Type(platform, rawModel, UnityEngine.SystemInfo.deviceType == UnityEngine.DeviceType.Desktop,
+                        DeviceInfo.XrHeadsetActive(), DeviceInfo.ShortSideDp(UnityEngine.Screen.width, UnityEngine.Screen.height, UnityEngine.Screen.dpi)),
                     // Closing a browser tab can't be told apart from a crash, so WebGL sends no "exit" reports;
                     // nor does the Editor, where nothing is kept anyway.
                     DetectExits = platform != "webgl" && !UnityEngine.Application.isEditor,

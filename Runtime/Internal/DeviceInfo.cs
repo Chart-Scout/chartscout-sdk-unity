@@ -33,6 +33,34 @@ namespace ChartScoutSdk
                        || deviceModel.IndexOf("Oculus", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
+        /// <summary>
+        /// The protocol's type of device, sent for every app (the model isn't, for kids-safe ones). shortSideDp: the
+        /// screen's shorter side in Android's density-independent pixels, 0 when unknown; 600 or more is a tablet.
+        /// </summary>
+        public static string Type(string platform, string deviceModel, bool desktop, bool headset, float shortSideDp)
+        {
+            string model = deviceModel ?? "";
+            if (platform == "quest") return "headset";
+            if (platform == "windows" || platform == "mac" || platform == "linux") return "computer";
+            if (model.StartsWith("AppleTV", StringComparison.OrdinalIgnoreCase)) return "tv";
+            if (platform == "ios") return model.StartsWith("iPad", StringComparison.OrdinalIgnoreCase) ? "tablet" : "phone";
+            if (platform == "android")
+            {
+                if (headset) return "headset";
+                // Fire TV ("Amazon AFTKRT"); other Android TVs don't say so in their model.
+                if (model.StartsWith("Amazon AFT", StringComparison.OrdinalIgnoreCase)) return "tv";
+                if (shortSideDp <= 0) return "other";
+                return shortSideDp >= 600 ? "tablet" : "phone";
+            }
+            return desktop ? "computer" : "other";
+        }
+
+        /// <summary>The screen's shorter side in density-independent pixels (160 to the inch); 0 when Unity doesn't know the density.</summary>
+        public static float ShortSideDp(int width, int height, float dpi)
+        {
+            return dpi > 0 ? Math.Min(width, height) / (dpi / 160f) : 0;
+        }
+
         public static string Model(string deviceModel)
         {
             if (string.IsNullOrEmpty(deviceModel)) return null;

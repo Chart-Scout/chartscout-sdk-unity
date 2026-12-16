@@ -70,9 +70,12 @@ namespace UnityEngine
         }
     }
 
+    public enum DeviceType { Unknown = 0, Handheld = 1, Console = 2, Desktop = 3 }
+
     public static class SystemInfo
     {
         public const string unsupportedIdentifier = "n/a";
+        public static DeviceType deviceType { get; set; } = DeviceType.Desktop;
         public static string deviceModel { get; set; } = "Stub PC";
         public static string operatingSystem { get; set; } = "Windows 11  (10.0.22631) 64bit";
     }
@@ -81,6 +84,7 @@ namespace UnityEngine
     {
         public static int width { get; set; } = 1920;
         public static int height { get; set; } = 1080;
+        public static float dpi { get; set; } = 96;
     }
 
     public enum TextureWrapMode { Repeat = 0, Clamp = 1, Mirror = 2, MirrorOnce = 3 }

@@ -36,6 +36,7 @@ namespace ChartScoutTests
         public JsonValue Body { get { return JsonReader.Parse(Json); } }
         public List<JsonValue> Usage { get { return Body.GetArray("usage") ?? new List<JsonValue>(); } }
         public List<JsonValue> Crashes { get { return Body.GetArray("crashes") ?? new List<JsonValue>(); } }
+        public List<JsonValue> Sessions { get { return Body.GetArray("sessions") ?? new List<JsonValue>(); } }
         public JsonValue Device { get { return Body.Get("device"); } }
 
         public void Answer(int status, string text = null) { Done(status, text); }
@@ -101,6 +102,7 @@ namespace ChartScoutTests
                 Platform = "quest",
                 Os = "14",
                 Model = "Quest 3",
+                DeviceType = "headset",
                 DetectExits = DetectExits,
                 Dev = Dev,
                 Store = Store,

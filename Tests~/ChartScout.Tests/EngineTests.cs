@@ -32,7 +32,7 @@ namespace ChartScoutTests
             Check.Equal("https://chartscout.test/sdk/v1/send", r.Url, "address");
             var body = r.Body;
             Check.Equal(Device.AppId, body.GetString("appId"), "appId");
-            Check.Equal("unity/1.1.0", body.GetString("sdk"), "sdk");
+            Check.Equal("unity/1.2.0", body.GetString("sdk"), "sdk");
             Check.Equal("meta", body.GetString("store"), "store");
             Check.Equal("1.4.2", body.Get("app").GetString("version"), "app version");
             Check.Equal("quest", r.Device.GetString("platform"), "platform");
@@ -132,10 +132,11 @@ namespace ChartScoutTests
             d.Transport.Last.Ok();
 
             d.Wait(40 * Minute);
-            d.Engine.Foreground(); // 40 minutes away: new session
+            d.Engine.Foreground(); // 40 minutes away: new session, sent at once
             d.Wait(Minute);
             d.Engine.Quit();
-            Check.Equal(2, d.Transport.Sent.Count, "quit doesn't send");
+            Check.Equal(3, d.Transport.Sent.Count, "the new session is sent; quit sends nothing");
+            d.Transport.Last.Answer(0);
             var e = d.Stored.Usage.Single();
             Check.Equal(1L, e.Sessions, "new session after 30 minutes away");
             Check.Equal(60L, e.Seconds, "a minute");
@@ -364,7 +365,7 @@ namespace ChartScoutTests
             Check.Equal(9, d.Transport.Last.Usage.Count + d.Transport.Last.Crashes.Count, "9 items");
             d.Transport.Last.Answer(413);
             var r = d.Transport.Last;
-            Check.Equal(4, r.Usage.Count + r.Crashes.Count, "half as many next");
+            Check.Equal(5, r.Usage.Count + r.Crashes.Count, "half as many next (the session was the tenth item)");
             r.Answer(413);
             r = d.Transport.Last;
             Check.Equal(2, r.Usage.Count + r.Crashes.Count, "half again");

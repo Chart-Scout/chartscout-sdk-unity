@@ -169,6 +169,8 @@ namespace ChartScoutSdk
         public string Stack;
         /// <summary>Null while the app is kids-safe.</summary>
         public List<string> Trail;
+        /// <summary>The session it happened in; null while the app is kids-safe.</summary>
+        public string Session;
 
         public void Write(JsonWriter w, bool withTrail)
         {
@@ -180,6 +182,7 @@ namespace ChartScoutSdk
                 .Prop("type", Type)
                 .Prop("message", Message)
                 .Prop("stack", Stack);
+            if (withTrail && Session != null) w.Prop("session", Session);
             if (withTrail && Trail != null && Trail.Count > 0)
             {
                 w.Name("trail").BeginArray();
@@ -208,6 +211,7 @@ namespace ChartScoutSdk
                 Type = v.GetString("type") ?? "Error",
                 Message = v.GetString("message") ?? "",
                 Stack = v.GetString("stack") ?? "",
+                Session = v.GetString("session"),
             };
             if (c.At == null || c.Version == null || c.Kind == null) return null;
             var trail = v.GetArray("trail");
@@ -239,6 +243,7 @@ namespace ChartScoutSdk
         public const int MaxUsageDays = 31;
         public const int MaxCrashesWaiting = 20;
         public const int MaxTrail = 20;
+        public const int MaxSessionsWaiting = 20;
 
         /// <summary>Until ChartScout has answered, act as kids-safe.</summary>
         public bool KidsSafe = true;
@@ -253,6 +258,8 @@ namespace ChartScoutSdk
         public readonly List<UsageEntry> Usage = new List<UsageEntry>();
         /// <summary>Waiting, oldest first.</summary>
         public readonly List<CrashRecord> Crashes = new List<CrashRecord>();
+        /// <summary>Oldest first: those with something to send, and the running one (the last, not Over).</summary>
+        public readonly List<SessionRecord> Sessions = new List<SessionRecord>();
         /// <summary>In the request on its way. Removed on 200, put back otherwise.</summary>
         public readonly List<UsageEntry> SendingUsage = new List<UsageEntry>();
         public readonly List<CrashRecord> SendingCrashes = new List<CrashRecord>();
@@ -319,12 +326,36 @@ namespace ChartScoutSdk
             if (Trail.Count > MaxTrail) Trail.RemoveRange(0, Trail.Count - MaxTrail);
         }
 
-        /// <summary>Kids-safe: keep no event trail anywhere.</summary>
+        /// <summary>The session running now, or at the last save; null before the first.</summary>
+        public SessionRecord Running
+        {
+            get
+            {
+                var last = Sessions.Count > 0 ? Sessions[Sessions.Count - 1] : null;
+                return last != null && !last.Over ? last : null;
+            }
+        }
+
+        /// <summary>A new session starts: the one before is over.</summary>
+        public void BeginSession(SessionRecord s)
+        {
+            foreach (var old in Sessions) old.Over = true;
+            Sessions.Add(s);
+            DropDoneSessions();
+            if (Sessions.Count > MaxSessionsWaiting) Sessions.RemoveRange(0, Sessions.Count - MaxSessionsWaiting);
+        }
+
+        void DropDoneSessions()
+        {
+            Sessions.RemoveAll(s => s.Over && !s.Fresh);
+        }
+
+        /// <summary>Kids-safe: keep no event trail anywhere, and no session on a crash.</summary>
         public void ForgetTrails()
         {
             Trail.Clear();
-            foreach (var c in Crashes) c.Trail = null;
-            foreach (var c in SendingCrashes) c.Trail = null;
+            foreach (var c in Crashes) { c.Trail = null; c.Session = null; }
+            foreach (var c in SendingCrashes) { c.Trail = null; c.Session = null; }
         }
 
         /// <summary>The request was answered 200 (or must be dropped): forget what was in it.</summary>
@@ -332,6 +363,8 @@ namespace ChartScoutSdk
         {
             SendingUsage.Clear();
             SendingCrashes.Clear();
+            foreach (var s in Sessions) s.Confirm();
+            DropDoneSessions();
         }
 
         /// <summary>The request failed: put what was in it back in the queue, oldest first.</summary>
@@ -353,9 +386,10 @@ namespace ChartScoutSdk
             Crashes.InsertRange(0, SendingCrashes);
             SendingCrashes.Clear();
             TrimCrashes();
+            foreach (var s in Sessions) s.Return();
         }
 
-        public bool HasWaiting { get { return Usage.Count > 0 || Crashes.Count > 0; } }
+        public bool HasWaiting { get { return Usage.Count > 0 || Crashes.Count > 0 || Sessions.Exists(s => s.Waiting); } }
 
         public string ToJson()
         {
@@ -385,6 +419,9 @@ namespace ChartScoutSdk
             w.EndArray();
             w.Name("crashes").BeginArray();
             foreach (var c in Crashes) c.Write(w, true);
+            w.EndArray();
+            w.Name("sessions").BeginArray();
+            foreach (var s in Sessions) s.Write(w, s.Events.Count, true);
             w.EndArray();
             w.Name("sendingUsage").BeginArray();
             foreach (var e in SendingUsage) e.Write(w);
@@ -428,6 +465,7 @@ namespace ChartScoutSdk
             ReadList(root.GetArray("usage"), s.Usage, UsageEntry.Read);
             ReadList(root.GetArray("sendingUsage"), s.SendingUsage, UsageEntry.Read);
             ReadList(root.GetArray("crashes"), s.Crashes, CrashRecord.Read);
+            ReadList(root.GetArray("sessions"), s.Sessions, SessionRecord.Read);
             ReadList(root.GetArray("sendingCrashes"), s.SendingCrashes, CrashRecord.Read);
 
             // Keep the queue in order and one entry per day and version, whatever the file held.

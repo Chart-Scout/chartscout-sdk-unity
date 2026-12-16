@@ -4,7 +4,7 @@ Usage counts, crash reports, remote settings and cross-promotion for your app, f
 Add the package, start it with your ChartScout ID, and your app's page in ChartScout shows daily active devices,
 sessions, your own events and crashes, lets you change settings without a new build, and promotes your other apps.
 
-It sends no identifiers of any kind, so it is kids-safe by default. Works on iOS, Android, Meta Quest,
+Nothing it sends identifies the device or the person, so it is kids-safe by default. Works on iOS, Android, Meta Quest,
 Windows, Mac, Linux and WebGL, with Unity 2021.3 or later.
 
 ## Install
@@ -157,7 +157,7 @@ ChartScout.ReportError(e, fatal: true); // the app can't go on
 
 ## Sending
 
-ChartScout sends once when the app starts, when it goes to the background if there is something new, and when
+ChartScout sends once when a session starts (the app starts, or comes back after 30 minutes or more), when it goes to the background if there is something new, and when
 it crashes. Everything is saved on the device first and kept until ChartScout has it, so nothing is lost offline.
 `ChartScout.Flush()` sends now, but you rarely need it. No call ever throws into your app.
 
@@ -171,16 +171,22 @@ installs again.
 - **Usage, per day and app version:** whether the device was active that day, week and month, whether it is a new
   install, days since it was installed, sessions, seconds in the foreground, counts of your events, and how often
   each promo was shown and tapped.
-- **Crashes and errors:** when, the app version, the exception type, message and stack trace, and the last 20
-  event names before it.
-- **The device:** platform, OS version and model, and the store the build is sold in.
+- **Sessions:** for each, a random ID, when it started, the app and OS version, seconds in the foreground, and its
+  events in order with the seconds since it started (the first 500; later ones are only counted).
+- **Crashes and errors:** when, the app version, the exception type, message and stack trace, the session it happened
+  in and the last 20 event names before it.
+- **The device:** platform, type (phone, tablet, headset...), OS version and model, and the store the build is sold in.
 
-What it doesn't collect: no device ID, advertising ID, install ID, user ID or any other identifier, and no
-location. The IP address is not kept. Each device keeps its own counts and sends only those. Don't put personal
+A session's ID is made when the session starts, from nothing about the device, and thrown away with it. It only puts
+that session's pieces together.
+
+What it doesn't collect: no device ID, advertising ID, install ID or user ID, and no location. The IP address is not
+kept. Don't put personal
 data in event names or error messages.
 
-**Kids-safe apps send less:** mark the app kids-safe on its page in ChartScout and the SDK sends no device model and
-no event trail, and ChartScout keeps no country for it. Until the SDK has heard from ChartScout it behaves as
+**Kids-safe apps send less:** mark the app kids-safe on its page in ChartScout and the SDK sends no device model
+(only the type of device), and no event trail or session ID with a crash, and ChartScout keeps no country for it. Usage
+and session records are sent for kids-safe apps too. Until the SDK has heard from ChartScout it behaves as
 kids-safe.
 
 ## Store privacy forms
